@@ -42,6 +42,10 @@ elseif( $ENV{UNITREE_SDK_VERSION} STREQUAL "3_2")
     add_executable(lcm_server_3_2 $ENV{UNITREE_LEGGED_SDK_PATH}/examples/lcm_server.cpp)
     target_link_libraries(lcm_server_3_2 ${EXTRA_LIBS} ${catkin_LIBRARIES})
     add_dependencies(lcm_server_3_2 ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+    add_executable(high_state_publisher src/exe/high_state_publisher.cpp)
+    target_link_libraries(high_state_publisher ${EXTRA_LIBS} ${catkin_LIBRARIES})
+    add_dependencies(high_state_publisher ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 endif()
 
 add_executable(position_lcm src/exe/position_mode.cpp)
