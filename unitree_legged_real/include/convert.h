@@ -303,7 +303,7 @@ unitree_legged_msgs::HighState ToRos(UNITREE_LEGGED_SDK::HighState& lcm)
     return ros;
 }
 
-UNITREE_LEGGED_SDK::HighCmd ToLcm(unitree_legged_msgs::HighCmd& ros, UNITREE_LEGGED_SDK::HighCmd lcmType)
+UNITREE_LEGGED_SDK::HighCmd ToLcm(const unitree_legged_msgs::HighCmd& ros, UNITREE_LEGGED_SDK::HighCmd lcmType)
 {
     UNITREE_LEGGED_SDK::HighCmd lcm;
     lcm.levelFlag = ros.levelFlag;
