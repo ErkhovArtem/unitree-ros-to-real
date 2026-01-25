@@ -9,6 +9,8 @@ find_package(catkin REQUIRED COMPONENTS
     unitree_legged_msgs
 )
 
+find_package(Boost REQUIRED COMPONENTS thread)
+
 catkin_package()
 
 include_directories(
@@ -44,7 +46,7 @@ elseif( $ENV{UNITREE_SDK_VERSION} STREQUAL "3_2")
     add_dependencies(lcm_server_3_2 ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
     add_executable(lcm2ros_bridge src/exe/lcm2ros_bridge.cpp)
-    target_link_libraries(lcm2ros_bridge ${EXTRA_LIBS} ${catkin_LIBRARIES})
+    target_link_libraries(lcm2ros_bridge ${EXTRA_LIBS} ${catkin_LIBRARIES} ${Boost_LIBRARIES})
     add_dependencies(lcm2ros_bridge ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 endif()
 

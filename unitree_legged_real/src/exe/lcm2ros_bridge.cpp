@@ -7,6 +7,7 @@ Use of this source code is governed by the MPL-2.0 license, see LICENSE.
 #include <pthread.h>
 #include <string>
 #include <boost/bind.hpp>
+#include <boost/thread/mutex.hpp>
 #include <unitree_legged_msgs/HighState.h>
 #include <unitree_legged_msgs/HighCmd.h>
 #include "convert.h"
@@ -15,6 +16,12 @@ Use of this source code is governed by the MPL-2.0 license, see LICENSE.
 // The build system must define SDK3_2 and provide UNITREE_LEGGED_SDK headers/libs.
 using namespace UNITREE_LEGGED_SDK;
 using namespace boost::placeholders;
+
+// Глобальные переменные для хранения последней команды
+boost::mutex cmd_mutex;
+ros::Time last_cmd_time;
+unitree_legged_msgs::HighCmd last_cmd;
+bool cmd_received = false;
 
 void* update_loop(void* param)
 {
@@ -26,11 +33,12 @@ void* update_loop(void* param)
     return nullptr;
 }
 
-void highCmdCallback(const unitree_legged_msgs::HighCmd::ConstPtr& msg, LCM* roslcm)
+void highCmdCallback(const unitree_legged_msgs::HighCmd::ConstPtr& msg)
 {
-    HighCmd send_lcm = {0};
-    send_lcm = ToLcm(*msg, send_lcm);
-    roslcm->Send(send_lcm);
+    boost::mutex::scoped_lock lock(cmd_mutex);
+    last_cmd = *msg;
+    last_cmd_time = ros::Time::now();
+    cmd_received = true;
 }
 
 int mainHelper(LCM& roslcm)
@@ -60,20 +68,61 @@ int mainHelper(LCM& roslcm)
 
     ros::Publisher state_pub = nh.advertise<unitree_legged_msgs::HighState>(topic, 10);
     ros::Subscriber cmd_sub = nh.subscribe<unitree_legged_msgs::HighCmd>(
-        cmd_topic, 10, boost::bind(highCmdCallback, _1, &roslcm));
+        cmd_topic, 10, highCmdCallback);
 
     HighState recv_lcm = {0};
     unitree_legged_msgs::HighState recv_ros;
+
+    // Инициализация безопасной команды (mode=1, все скорости 0)
+    HighCmd safe_cmd = {0};
+    safe_cmd.mode = 1;  // режим стояния
+    safe_cmd.forwardSpeed = 0.0f;
+    safe_cmd.sideSpeed = 0.0f;
+    safe_cmd.rotateSpeed = 0.0f;
+    safe_cmd.bodyHeight = 0.0f;
+    safe_cmd.footRaiseHeight = 0.0f;
+    safe_cmd.yaw = 0.0f;
+    safe_cmd.pitch = 0.0f;
+    safe_cmd.roll = 0.0f;
+
+    // Инициализация времени последней команды
+    last_cmd_time = ros::Time::now();
 
     roslcm.SubscribeState();
 
     pthread_t tid;
     pthread_create(&tid, NULL, update_loop, &roslcm);
 
+    HighCmd send_cmd = safe_cmd;
+    const double timeout_seconds = 1.0;
+
     while (ros::ok()) {
         roslcm.Get(recv_lcm);
         recv_ros = ToRos(recv_lcm);
         state_pub.publish(recv_ros);
+
+        ros::Time current_time = ros::Time::now();
+        bool use_safe_cmd = false;
+
+        {
+            boost::mutex::scoped_lock lock(cmd_mutex);
+            double time_since_last_cmd = (current_time - last_cmd_time).toSec();
+            
+            if (cmd_received && time_since_last_cmd < timeout_seconds) {
+                // Используем последнюю полученную команду
+                send_cmd = ToLcm(last_cmd, send_cmd);
+            } else {
+                // Прошло более 1 секунды - используем безопасную команду
+                use_safe_cmd = true;
+            }
+        }
+
+        if (use_safe_cmd) {
+            send_cmd = safe_cmd;
+        }
+
+        // Отправляем команду на каждой итерации (500 Гц)
+        roslcm.Send(send_cmd);
 
         ros::spinOnce();
         loop_rate.sleep();
