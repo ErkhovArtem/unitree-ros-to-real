@@ -1,0 +1,16 @@
+<launch>
+    <arg name="rname" default="a1"/>
+    <arg name="ctrl_level" default="highlevel"/>
+    <arg name="firmwork" default="3_2"/>
+
+    <!-- LCM server (same as real.launch) -->
+    <include file="$(find unitree_legged_real)/launch/real.launch">
+        <arg name="rname" value="$(arg rname)"/>
+        <arg name="ctrl_level" value="$(arg ctrl_level)"/>
+        <arg name="firmwork" value="$(arg firmwork)"/>
+    </include>
+
+    <!-- LCM to ROS bridge -->
+    <node pkg="unitree_legged_real" type="lcm2ros_bridge" name="lcm2ros_bridge"
+          respawn="false" output="screen"/>
+</launch>
