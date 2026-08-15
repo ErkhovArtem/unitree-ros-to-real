@@ -6,6 +6,17 @@ This package can send control command to real robot from ROS. You can do low-lev
 This version is suitable for unitree_legged_sdk v3.2 and v3.1, namely A1 and Aliengo robot. Currently, all the A1 and Aliengo use v3.2. If your Aliengo is really old, then it may use v3.1.
 As for Go1, please use the v3.4 release version of this package and unitree_legged_sdk v3.4.
 
+This repository is a fork of the official [unitree_ros_to_real](https://github.com/unitreerobotics/unitree_ros_to_real) package. The upstream package mainly provides standalone LCM example nodes (`position_lcm`, `velocity_lcm`, `torque_lcm`, `walk_lcm`). The changes below were added in this fork to make high-level robot control usable from ordinary ROS topics.
+
+## Changes in this fork
+
+* **`lcm2ros_bridge`** — bidirectional LCM ↔ ROS bridge for high-level control:
+  * publishes robot `HighState` to ROS (`/high_state` by default);
+  * subscribes to ROS `HighCmd` (`/high_cmd` by default) and forwards commands to the robot over LCM;
+  * continuously republishes the last command at high rate (default 500 Hz) as a heartbeat, which prevents LCM/SDK command timeout when the ROS publisher runs slower;
+  * falls back to a safe stand command if no ROS `HighCmd` is received for more than 1 second.
+* **`ros_bridge.launch`** — launches the LCM server (`real.launch`) and `lcm2ros_bridge` together.
+
 ## Packages:
 
 Basic message function: `unitree_legged_msgs`
@@ -90,3 +101,27 @@ torque_lcm
 The `velocity_lcm` and `torque_lcm` have to run under root account too. Please use the same method as runing `real_launch`.
 
 And when you run the high level controller, please make sure the robot is standing on the ground. The high level only has `walk_lcm`.
+
+# Run the bridge
+
+In fist terminal:
+
+```
+roscore
+```
+
+In second terminal:
+
+```
+cd ros_real_ws
+sudo su
+source devel/setup.bash
+roslaunch unitree_legged_real ros_bridge.launch 
+```
+
+In third terminal:
+
+```
+cd ~/catkin_ws/src/slamrplidar/slamplanner/launch/
+roslaunch slam_rplidar_start.launch
+```
